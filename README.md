@@ -1,8 +1,19 @@
 # Mini VideoRAG
 
+[![PR Tests](https://github.com/bdallard/mini_video_rag/actions/workflows/tests.yml/badge.svg)](https://github.com/bdallard/mini_video_rag/actions/workflows/tests.yml) [![PyPI version](https://badge.fury.io/py/mini-videorag.svg)](https://badge.fury.io/py/mini-videorag) 
+
+
 Multi-modal mini-video analysis framework to not spend to much tokens on your videos analysis tasks 🤗
 
 ## Installation
+
+Directly from PyPI 
+
+```bash
+pip install mini-videorag
+```
+
+or from source 
 
 ```bash
 git clone https://github.com/bdallard/mini-videorag
