@@ -1,0 +1,98 @@
+# Minimal dependencies for running unit tests (marked with @pytest.mark.unit)
+# These tests use mocks and don't require heavy ML libraries (torch, transformers, etc.)
+#
+# For integration tests that require ML models, use the full setup.py installation
+# For local development, use: pip install -e .
+
+# ============================================================================
+# Testing Framework
+# ============================================================================
+pytest>=6.2.2,<10.0.0
+pytest-cov>=2.10.1,<6.0.0
+coverage[toml]
+
+# ============================================================================
+# Core Application Dependencies (NO ML processors)
+# ============================================================================
+
+# Dependency injection & configuration
+inject==5.3.0
+configue==6.0.0
+python-dotenv>=1.0.0,<1.1.0
+pydantic>=2.0.0
+
+# Data validation
+wrapt==1.17.2
+
+# ============================================================================
+# Lightweight Video/Audio Processing (for mocks and basic operations)
+# ============================================================================
+
+# OpenCV without GUI dependencies (smaller, faster install)
+opencv-python-headless==4.11.0.86
+
+# Video editing (needed for video_to_audio utility)
+moviepy==2.1.2
+
+# Audio processing
+numpy>=1.26.0,<2.0.0
+
+# ============================================================================
+# Text Processing (lightweight, no ML models)
+# ============================================================================
+
+nltk==3.9.1
+wordninja==2.0.0
+Levenshtein==0.27.1
+langdetect==1.0.9
+
+# ============================================================================
+# LanceDB & LlamaIndex (for VideoRAG tests, but NO ML model loading)
+# ============================================================================
+
+lancedb==0.18.0
+llama-index==0.12.14
+llama-index-vector-stores-lancedb==0.3.0
+
+# OpenAI client (for API calls, no local models)
+openai==1.60.0
+litellm>=1.0.0
+
+# Template rendering
+Jinja2==3.1.4
+
+# ============================================================================
+# Optional Dependencies (keep for compatibility)
+# ============================================================================
+
+# Storage
+boto3==1.36.8
+
+# Monitoring
+sentry-sdk>=2.20.0,<3.0.0
+
+# Web framework (if tests need it)
+fastapi==0.115.7
+uvicorn==0.34.0
+python-multipart>=0.0.9
+requests==2.32.3
+
+# Temporal (if tests need it)
+temporalio>=1.18.1,<2.0.0
+
+# Audio recognition
+shazamio_core==1.1.2
+
+# ============================================================================
+# EXCLUDED (only needed for integration/e2e tests with @pytest.mark.requires_download):
+# ============================================================================
+# torch==2.2.2                      # ~2GB, 3-5 min install
+# torchvision==0.17.2               # ~500MB
+# torchaudio==2.2.2                 # ~200MB
+# transformers==4.36.0              # ~1GB
+# sentence-transformers==2.7.0      # ~500MB
+# ultralytics==8.3.162              # ~200MB, includes YOLO models
+# easyocr==1.7.2                    # ~500MB
+# llama-index-embeddings-clip==0.3.1
+# clip@git+https://github.com/openai/CLIP.git
+# ============================================================================

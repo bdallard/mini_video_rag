@@ -1,0 +1,134 @@
+"""Minimal tests for ProcessorFactory."""
+
+import pytest
+
+
+@pytest.mark.unit
+class TestProcessorFactory:
+    """Test ProcessorFactory basic functionality."""
+
+    def test_create_processors_with_defaults(self):
+        """Test creating processors with default providers."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+
+        ocr = factory.create("ocr")
+        music = factory.create("music_detection")
+        person = factory.create("person_detection")
+        object_det = factory.create("object_detection")
+
+        assert ocr.provider == "easyocr"
+        assert music.provider == "shazam"
+        assert person.provider == "yolo"
+        assert object_det.provider == "yolo"
+
+    def test_create_with_config(self):
+        """Test creating processors with config."""
+        from mini_videorag.processors import ProcessorFactory
+
+        config = {
+            "ocr": {"provider": "easyocr", "languages": ["en", "fr"]},
+            "person_detection": {"provider": "yolo", "model_path": "custom.pt"},
+        }
+        factory = ProcessorFactory(config)
+
+        ocr = factory.create("ocr")
+        assert ocr.languages == ["en", "fr"]
+
+    def test_override_config_at_creation(self):
+        """Test overriding config at creation time."""
+        from mini_videorag.processors import ProcessorFactory
+
+        config = {"ocr": {"provider": "easyocr", "languages": ["en"]}}
+        factory = ProcessorFactory(config)
+
+        ocr = factory.create("ocr", languages=["fr", "de"])
+        assert ocr.languages == ["fr", "de"]
+
+    def test_get_available_providers(self):
+        """Test getting available providers."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+
+        for processor_type in [
+            "transcription",
+            "ocr",
+            "person_detection",
+            "music_detection",
+        ]:
+            providers = factory.get_available_providers(processor_type)
+            assert isinstance(providers, list)
+            assert len(providers) > 0
+
+    def test_get_default_provider(self):
+        """Test getting default provider."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+
+        for processor_type in [
+            "transcription",
+            "ocr",
+            "person_detection",
+            "music_detection",
+        ]:
+            default = factory.get_default_provider(processor_type)
+            assert default is not None
+            assert isinstance(default, str)
+
+    def test_invalid_processor_type(self):
+        """Test invalid processor type raises error."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+        with pytest.raises(ValueError, match="Unknown processor type"):
+            factory.create("invalid_processor")
+
+    def test_invalid_provider(self):
+        """Test invalid provider raises error."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+        with pytest.raises(ValueError, match="Unknown provider"):
+            factory.create("ocr", provider="invalid_provider")
+
+    def test_from_env(self, monkeypatch):
+        """Test creating factory from environment."""
+        from mini_videorag.processors import ProcessorFactory
+
+        monkeypatch.setenv("PROCESSOR_OCR_PROVIDER", "easyocr")
+        monkeypatch.setenv("PROCESSOR_OCR_LANGUAGES", "en,fr")
+
+        factory = ProcessorFactory.from_env()
+        ocr = factory.create("ocr")
+
+        assert ocr.provider == "easyocr"
+
+    @pytest.mark.parametrize(
+        "processor_type,expected_provider,expected_name,requires_audio,requires_video",
+        [
+            ("ocr", "easyocr", "ocr", False, True),  # OCR requires video frames
+            ("music_detection", "shazam", "music_detection", True, False),
+            ("person_detection", "yolo", "person_detection", False, True),  # YOLO requires video frames
+            ("object_detection", "yolo", "object_detection", False, True),  # YOLO requires video frames
+            ("frame_extraction", "opencv", "frame_extraction", False, True),
+            # ("brand_detection", "huggingface", "brand_detection", False, True),  # HF - excluded due to import issues
+            ("content_safety", "huggingface", "content_safety", False, True),  # HF uses "huggingface" provider
+            ("subtitle_check", "ngram", "subtitle_check", True, False),  # Provider is "ngram"
+        ],
+    )
+    def test_processor_initialization_properties(
+        self, processor_type, expected_provider, expected_name, requires_audio, requires_video
+    ):
+        """Test that all processors initialize with correct default properties."""
+        from mini_videorag.processors import ProcessorFactory
+
+        factory = ProcessorFactory()
+        processor = factory.create(processor_type)
+
+        assert processor.provider == expected_provider
+        assert processor.name == expected_name
+        assert processor.requires_audio == requires_audio
+        assert processor.requires_video == requires_video

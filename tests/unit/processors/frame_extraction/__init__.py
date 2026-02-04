@@ -1,0 +1,1 @@
+"""Frame extraction processor tests."""

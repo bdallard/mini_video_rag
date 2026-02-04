@@ -1,0 +1,44 @@
+# Include documentation
+include README.md
+include LICENSE
+include CHANGELOG.md
+include CONTRIBUTING.md
+
+# Include configuration files
+include .env.example
+include config/video_rag_config.example.yml
+
+# Include package data
+recursive-include mini_videorag *.yml
+recursive-include mini_videorag *.yaml
+
+# Exclude development and build files
+exclude .gitignore
+exclude .pylintrc
+exclude tox.ini
+exclude Makefile
+exclude docker-compose*.yml
+exclude Dockerfile*
+exclude .dockerignore
+
+# Exclude directories
+recursive-exclude tests *
+recursive-exclude .tox *
+recursive-exclude .pytest_cache *
+recursive-exclude .git *
+recursive-exclude .github *
+recursive-exclude htmlcov *
+recursive-exclude logs *
+recursive-exclude outputs *
+recursive-exclude models *
+recursive-exclude archive *
+recursive-exclude scripts *
+recursive-exclude docker *
+recursive-exclude video_rag *
+
+# Exclude compiled Python files
+global-exclude *.py[cod]
+global-exclude __pycache__
+global-exclude *.so
+global-exclude .DS_Store
+global-exclude *.coverage

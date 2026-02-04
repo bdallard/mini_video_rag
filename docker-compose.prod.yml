@@ -1,0 +1,170 @@
+# Shared environment configuration
+x-common-env: &common-env
+  STORAGE_TYPE: minio
+  STORAGE_BUCKET_NAME: videos
+  STORAGE_ENDPOINT_URL: http://minio:9000
+  STORAGE_ACCESS_KEY: minioadmin
+  STORAGE_SECRET_KEY: minioadmin
+  TEMPORAL_URL: temporal:7233
+  TEMPORAL_TLS: "false"
+  WORKER_COUNT: ${WORKER_COUNT:-1}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: video-rag-minio
+    ports:
+      - "9000:9000"  
+      - "9001:9001"  
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - video-rag-network
+
+  minio-setup:
+    image: minio/mc:latest
+    container_name: video-rag-minio-setup
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      /usr/bin/mc alias set myminio http://minio:9000 minioadmin minioadmin;
+      /usr/bin/mc mb myminio/videos --ignore-existing;
+      /usr/bin/mc anonymous set public myminio/videos;
+      echo 'MinIO bucket setup complete';
+      "
+    networks:
+      - video-rag-network
+
+  postgresql:
+    image: postgres:13
+    container_name: video-rag-postgres
+    environment:
+      POSTGRES_PASSWORD: temporal
+      POSTGRES_USER: temporal
+      POSTGRES_DB: temporal
+    volumes:
+      - postgresql_data:/var/lib/postgresql/data
+    networks:
+      - video-rag-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  temporal:
+    image: temporalio/auto-setup:latest
+    container_name: video-rag-temporal
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    ports:
+      - "7233:7233"  
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=postgresql
+    healthcheck:
+      test: ["CMD", "tctl", "--address", "temporal:7233", "cluster", "health"]
+      interval: 10s
+      timeout: 10s
+      retries: 60
+      start_period: 120s  
+    networks:
+      - video-rag-network
+
+  # Temporal Web UI
+  temporal-ui:
+    image: temporalio/ui:latest
+    container_name: video-rag-temporal-ui
+    depends_on:
+      - temporal
+    ports:
+      - "8233:8080"  
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:8233
+    networks:
+      - video-rag-network
+
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    container_name: video-rag-api
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *common-env
+    depends_on:
+      temporal:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      minio-setup:
+        condition: service_completed_successfully
+    networks:
+      - video-rag-network
+    command: python -m mini_videorag --host 0.0.0.0 --port 8000 --config-file /app/config/video_rag_config.yml
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    container_name: video-rag-worker
+    ports:
+      - "9091:9091"  # Prometheus metrics endpoint
+    environment:
+      <<: *common-env
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      PROMETHEUS_ENABLED: ${PROMETHEUS_ENABLED:-true}
+      PROMETHEUS_PORT: 9091
+      PROMETHEUS_BIND: 0.0.0.0
+    depends_on:
+      temporal:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    networks:
+      - video-rag-network
+    command: python -m mini_videorag.temporal.run_worker
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: video-rag-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=7d'
+    depends_on:
+      - worker
+    networks:
+      - video-rag-network
+
+volumes:
+  minio_data:
+  postgresql_data:
+  prometheus_data:
+
+networks:
+  video-rag-network:
+    driver: bridge

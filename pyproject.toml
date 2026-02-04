@@ -1,0 +1,168 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-videorag"
+dynamic = ["version"]
+description = "Multi-modal video analysis with AI-powered RAG"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = "AGPL-3.0-or-later"
+authors = [
+    {name = "Benjamin Dallard", email = "dallard.benjamin@proton.me"}
+]
+keywords = ["video", "rag", "ai", "multimodal", "llm", "computer-vision"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Multimedia :: Video",
+]
+
+# Core dependencies - minimal for basic usage
+dependencies = [
+    # Core framework
+    "python-dotenv>=1.0.0,<1.1.0",
+    "pydantic>=2.0.0",
+    # LLM and RAG
+    "litellm>=1.0.0",
+    "openai==1.60.0",
+    "llama-index==0.12.14",
+    "llama-index-vector-stores-lancedb==0.3.0",
+    "llama-index-embeddings-clip==0.3.1",
+    "openai-clip==1.0.1",
+    "lancedb==0.18.0",
+    # Base video processing
+    "opencv-python==4.11.0.86",
+    "moviepy==2.1.2",
+    # ML base
+    "numpy>=1.26.0,<2.0.0",
+    "torch==2.2.2",
+    "torchvision==0.17.2",
+    "torchaudio==2.2.2",
+    "transformers==4.36.0",
+    "sentence-transformers==2.7.0",
+    # Storage
+    # Utilities
+    "boto3==1.36.8",
+    "requests==2.32.3"
+]
+
+[project.optional-dependencies]
+# OCR processor
+ocr = [
+    "easyocr==1.7.2",
+]
+
+# Object/Person detection processors
+yolo = [
+    "ultralytics==8.3.162",
+    "ultralytics-thop==2.0.14",
+]
+
+# Audio/Music detection processor
+audio = [
+    "shazamio_core==1.1.2",
+]
+
+# Subtitle check processor
+subtitle = [
+    "nltk==3.9.1",
+    "wordninja==2.0.0",
+    "Levenshtein==0.27.1",
+    "langdetect==1.0.9",
+]
+
+# Temporal workflow engine
+temporal = [
+    "temporalio>=1.18.1,<2.0.0",
+]
+
+# FastAPI server
+api = [
+    "fastapi==0.115.7",
+    "uvicorn==0.34.0",
+    "python-multipart>=0.0.9",
+]
+
+# Development dependencies
+dev = [
+    "pytest>=9.0.2",
+    "pytest-cov>=2.10.1,<3.0.0",
+    "pylint==4.0.4",
+    "mypy==0.991",
+    "black==24.10.0",
+    "tox>=4.0.0,<5.0.0",
+    "tox-gh-actions>=3.0.0,<4.0.0",
+    "twine==5.1.1",
+    "build==0.10.0",
+]
+
+# All processors
+processors = [
+    "mini-videorag[ocr,yolo,audio,subtitle]",
+]
+
+# Everything
+all = [
+    "mini-videorag[processors,temporal,api,dev]",
+]
+
+[project.urls]
+Homepage = "https://github.com/bdallard/mini-videorag"
+Documentation = "https://github.com/bdallard/mini-videorag#readme"
+Repository = "https://github.com/bdallard/mini-videorag"
+Issues = "https://github.com/bdallard/mini-videorag/issues"
+Changelog = "https://github.com/bdallard/mini-videorag/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = {attr = "mini_videorag.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mini_videorag*"]
+exclude = ["tests*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310", "py311", "py312"]
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+  | \.tox
+  | \.venv
+  | _build
+  | build
+  | dist
+)/
+'''
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --strict-markers --import-mode=importlib"
+markers = [
+    "unit: Fast unit tests with no external dependencies",
+    "integration: Integration tests with real dependencies",
+    "slow: Slow-running tests (>10s)",
+    "requires_download: Tests that download models or large files",
+]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true

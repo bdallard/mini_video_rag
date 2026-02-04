@@ -1,0 +1,156 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+lightning_logs/
+.idea
+.Python
+build/
+develop-eggs/
+dist/
+logs/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+notebook/
+
+# PyInstaller
+#  Usually these files are written by a python script from a template
+#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Translations
+*.mo
+*.pot
+
+# PyBuilder
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+resources/
+upload/
+script/
+data/afnor
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Spyder project settings
+.spyderproject
+.spyproject
+
+# Rope project settings
+.ropeproject
+
+# mkdocs documentation
+/site
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre type checker
+.pyre/
+
+.DS_Store
+.envrc
+
+minio_data
+models
+minio_folders
+
+# User-specific config (ignore actual config, keep example)
+config/video_rag_config.yml
+
+# Keep example config in git
+!config/video_rag_config.example.yml
+
+# git-secret
+.gitsecret/keys/random_seed
+.gitsecret/keys/pubring.kbx~
+!*.secret
+
+# vscode
+.vscode/
+node_modules
+*.iml
+
+ai-video-check/
+*.csv
+playground/diagrams.md
+test_workflow.py
+env_easyocr/
+yolo11n.pt
+playground/data/
+playground/person_detection/*
+playground/tmp/*
+playground/frames_subtitle_check_cmcbqx6f10ojr072j0jif7fze_20/frame_0009.png
+playground/tmp_frames/*
+playground/labeling_data/export/*
+playground/subtitle_detection/*
+subtitle_detection/*
+playground/confusion_matrix_results_20250724_114015.png
+docker-compose.yml
+*.png
+Dockerfile.dev
+playground/
+
+video_rag/
+demo.ipynb
+demo/data/
+outputs
+demo_outputs/*
+DEBUG_VISUALIZATION.md
+test_outputs/*
+
+# Test outputs
+test_outputs/
+test_logs/
+tests/data/*
+
+docs/

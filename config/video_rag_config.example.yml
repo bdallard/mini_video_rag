@@ -1,0 +1,232 @@
+# VideoRAG Configuration
+
+# Outputs Configuration
+outputs:
+  # Enable/disable saving outputs to disk
+  enabled: false
+  # Base directory for outputs (relative to project root)
+  base_dir: outputs
+  save_images: true # Save extracted frames and annotated images
+  generate_markdown: true # Generate markdown summary report
+  debug_visualizations: true # Generate annotated frames with detection bounding boxes
+
+# Logging Configuration
+logging:
+  # Global console log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  console_level: INFO
+
+  # Log directory for file output
+  log_dir: logs
+
+  # Tier-based log levels (organized by module)
+  tiers:
+    processors: INFO      # Video processors (OCR, transcription, object detection, etc.)
+    llm: INFO             # LLM interactions (OpenAI, LiteLLM, etc.)
+    core: INFO            # Core modules (VideoRAG, Pipeline, etc.)
+    storage: INFO         # Storage backends (S3, local, etc.)
+    api: INFO             # API routes and handlers
+    temporal: INFO        # Temporal workflows and activities
+    utils: INFO           # Utility functions
+
+  # Third-party library log levels
+  # Set to WARNING or ERROR to reduce noise from external libraries
+  third_party_level: WARNING
+
+  # Enable/disable specific library logging
+  suppress_moviepy: true      # Suppress MoviePy/FFmpeg progress bars and output
+  suppress_ultralytics: true   # Suppress YOLO/Ultralytics verbose output
+
+processors:
+  # Transcription: hf_whisper (HuggingFace Whisper - free, open-source, local)
+  # No API key required - runs locally
+  # Alternative: openai_whisper (requires OPENAI_API_KEY)
+  # Future: assemblyai, deepgram
+  transcription:
+    provider: hf_whisper
+    model_id: openai/whisper-large-v3  # HF model: large-v3, medium, small, base
+    language: null  # Optional: "en", "fr", "es", etc. (null = auto-detect)
+    task: transcribe  # "transcribe" (original language) or "translate" (to English)
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+  # OCR: easyocr (Enhanced with language detection & text cleaning)
+  # Future: tesseract, google_vision
+  ocr:
+    provider: easyocr
+    languages:
+      - en  # English
+      - fr  # French
+      - es  # Spanish
+    # Enhanced features:
+    enable_stopword_filtering: true  # Remove common words (the, is, a, etc.)
+    enable_token_fixing: true        # Split merged words using wordninja
+    confidence_threshold: 0.5        # Minimum OCR confidence (0.0-1.0)
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+  # Person Detection: yolo
+  # Future: mediapipe, opencv
+  person_detection:
+    provider: yolo
+    model_path: models/yolo11n.pt
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+  # Object Detection: yolo
+  # Future: detectron2, tensorflow
+  object_detection:
+    provider: yolo
+    model_path: models/yolo11n.pt
+    confidence_threshold: 0.25
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+  # Brand Detection: huggingface
+  # Separate processor for brand/logo detection
+  # Can run alongside object_detection for both general objects + brands
+  brand_detection:
+    provider: huggingface
+    brand_model: Falconsai/brand_identification
+    confidence_threshold: 0.3
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+  # Music Detection: shazam
+  music_detection:
+    provider: shazam
+    # No device config - API-based
+
+  # Frame Extraction: opencv
+  # Extracts frames from video for processors that need them (content_safety, brand_detection, etc.)
+  frame_extraction:
+    provider: opencv
+    num_frames: 10                                 # Number of frames to extract
+    eliminate_duplicates_enabled: true             # Remove duplicate frames
+    diff_threshold: 25                             # Threshold for duplicate detection
+    # No device config - CPU-only
+
+  # Subtitle Check: ngram
+  # Detects subtitle presence by comparing OCR and transcription results
+  subtitle_check:
+    provider: ngram
+    fuzzy: true                                    # Enable fuzzy matching with Levenshtein distance
+    text_similarity_threshold: 0.8                 # Min similarity for fuzzy match (0.0-1.0)
+    subtitle_presence_threshold: 0.20              # Min score to consider subtitles present
+    min_ocr_frame_coverage: 0.85                   # Min % of frames with OCR text
+    n_gram_range: [2, 5]                          # N-gram range (min, max) for matching
+    # No device config - CPU-only
+
+  # Content Safety Detection: huggingface
+  # Uses Hugging Face transformers pipeline with pre-extracted frames
+  content_safety:
+    provider: huggingface
+    safety_model: Falconsai/nsfw_image_detection  # HF model for safety detection
+    check_safety: true                             # Enable NSFW/safety detection
+    safety_threshold: 0.5                          # Minimum score to flag as unsafe (0.0-1.0)
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+
+# Workflow Configuration (DAG-based execution)
+# Define processor execution order with dependencies
+# This allows fine-grained control over when processors run
+#
+# Each processor can have:
+# - depends_on: List of processor names that must complete successfully first
+# - enabled: Whether to run this processor (default: true)
+#
+# Note: Runtime conditions (lambda functions) must be set programmatically
+# Example in Python:
+#   workflow = pipeline.workflow
+#   workflow["content_safety"]["condition"] = lambda results: results.get("ocr", {}).get("success", False)
+#
+workflow:
+  # Stage 1: Extract frames first (required by content_safety and brand_detection)
+  frame_extraction:
+    depends_on: []
+    enabled: true
+
+  # Stage 1: Processors that don't need frames (run in parallel with frame_extraction)
+  transcription:
+    depends_on: []
+    enabled: true
+
+  ocr:
+    depends_on: []
+    enabled: true
+
+  music_detection:
+    depends_on: []
+    enabled: true
+
+  person_detection:
+    depends_on: []
+    enabled: true
+
+  object_detection:
+    depends_on: []
+    enabled: true
+
+  # Stage 2: Processors that need frames (run after frame_extraction)
+  brand_detection:
+    depends_on: ["frame_extraction"]  # Needs frames
+    enabled: true
+
+  content_safety:
+    depends_on: ["frame_extraction"]  # Needs frames
+    enabled: true
+
+  # Stage 3: Processors that need both OCR and transcription
+  subtitle_check:
+    depends_on: ["ocr", "transcription"]  # Needs both to compare
+    enabled: true
+
+# VideoRAG Configuration
+video_rag:
+  vlm_model: openai/gpt-4o-mini
+  debug: false
+  max_tokens: 1000  # Maximum tokens for VLM response generation
+  similarity_top_k: 5 # Top K for text retrieval
+  image_similarity_top_k: 8 # Top K for image retrieval
+
+  # VLM Image Configuration
+  # Maximum number of images to send to VLM per query
+  # Different VLM providers support different limits:
+  # - GPT-4V (OpenAI): 10+ images
+  # - Claude (Anthropic): 5+ images
+  # - Gemini (Google): 16+ images
+  max_images_per_query: 5  # Range: 1-20 (validated)
+
+  # Text Chunking Configuration
+  # Controls how text documents are split for vector indexing
+  chunk_size: 1000      # Maximum characters per text chunk
+  chunk_overlap: 200    # Overlap between consecutive chunks (helps preserve context)
+
+  # Metadata Context Source
+  # VideoRAG always uses index.md file as VLM context when available (and outputs.enabled=true, outputs.generate_markdown=true)
+  # - Reads index.md from output directory for VLM context
+  # - Stores index.md content in LanceDB text collection
+  # - Falls back to programmatic context if index.md not available
+
+  # Hybrid Search Configuration
+  # Combines vector similarity with full-text search for better retrieval
+  # Set use_hybrid_search=True when calling rag.ask() to enable
+  hybrid_search:
+    enabled: false                      # Default: use vector-only search
+    rerank: true                        # Apply RRF reranking to hybrid results
+
+  # Subtitle Presence Detection
+  # Compares OCR text with audio transcription to detect if subtitles are present
+  # Set to false to disable and save processing time
+  enable_subtitle_check: true
+  subtitle_check:
+    fuzzy_matching: true                # Use Levenshtein distance for matching
+    text_similarity_threshold: 0.8      # Min similarity for fuzzy match (0.0-1.0)
+    subtitle_presence_threshold: 0.20   # Min score to consider subtitles present
+    min_ocr_frame_coverage: 0.85        # Min % of frames with OCR text
+    n_gram_range: [2, 5]               # N-gram range (min, max) - generates n-grams from min to max-1
+                                        # Example: [2, 5] generates 2, 3, 4-grams
+
+test_videos:
+  test_stt:
+    path: ./demo/data/test_stt.mp4
+    num_frames: 2
+    expected_results:
+      has_subtitles: "no"
+      has_music: "no"
+      has_people: "no"
+      detected_objects: []  # Expected object classes
+      ocr_text: "no"

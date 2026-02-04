@@ -1,0 +1,139 @@
+# Test Configuration for E2E Tests
+# Optimized for fast, cost-effective testing
+# - Outputs disabled to avoid test clutter
+# - Reduced num_frames for faster execution
+# - Transcription is mocked in tests to save OpenAI costs
+
+processors:
+  # Transcription: openai_whisper
+  # Requires OPENAI_API_KEY environment variable
+  # Future: assemblyai, deepgram
+  transcription:
+    provider: openai_whisper
+    #model_id: openai/whisper-small  # HF model: large-v3, medium, small, base
+    #language: null  # Optional: "en", "fr", "es", etc. (null = auto-detect)
+    #task: transcribe  # "transcribe" (original language) or "translate" (to English)
+    # device: mps     # Device: "mps" (Apple Silicon), "cuda:0" (NVIDIA GPU), "cpu" (default: auto-detect)
+  
+  ocr:
+    provider: easyocr
+    languages:
+      - en
+      - fr
+      - es
+    enable_stopword_filtering: true
+    enable_token_fixing: true
+    confidence_threshold: 0.5
+
+  person_detection:
+    provider: yolo
+    model_path: models/yolo11n.pt
+
+
+  object_detection:
+    provider: yolo
+    model_path: models/yolo11n.pt
+    confidence_threshold: 0.25
+
+  
+  brand_detection:
+    provider: huggingface
+    brand_model: Falconsai/brand_identification
+    confidence_threshold: 0.3
+
+  music_detection:
+    provider: shazam
+
+  frame_extraction:
+    provider: opencv
+    num_frames: 5                                  # Reduced for faster tests
+    eliminate_duplicates_enabled: true             # Remove duplicate frames
+    diff_threshold: 25                             # Threshold for duplicate detection
+
+  subtitle_check:
+    provider: ngram
+    fuzzy: true                                    # Enable fuzzy matching with Levenshtein distance
+    text_similarity_threshold: 0.8                 # Min similarity for fuzzy match (0.0-1.0)
+    subtitle_presence_threshold: 0.20              # Min score to consider subtitles present
+    min_ocr_frame_coverage: 0.85
+    n_gram_range: [2, 5]
+
+  content_safety:
+    provider: huggingface
+    safety_model: Falconsai/nsfw_image_detection  # HF model for safety detection
+    check_safety: true                             # Enable NSFW/safety detection
+    safety_threshold: 0.5                          # Minimum score to flag as unsafe (0.0-1.0)
+
+# Workflow Configuration (DAG-based execution)
+workflow:
+  frame_extraction:
+    depends_on: []
+    enabled: true
+
+  transcription:
+    depends_on: []
+    enabled: true
+
+  ocr:
+    depends_on: []
+    enabled: true
+
+  music_detection:
+    depends_on: []
+    enabled: true
+
+  person_detection:
+    depends_on: []
+    enabled: true
+
+  object_detection:
+    depends_on: []
+    enabled: true
+
+  brand_detection:
+    depends_on: ["frame_extraction"]  
+    enabled: true
+
+  content_safety:
+    depends_on: ["frame_extraction"]  
+    enabled: true
+
+  subtitle_check:
+    depends_on: ["ocr", "transcription"] 
+    enabled: true
+
+
+# Outputs Configuration
+outputs:
+  enabled: true
+  base_dir: test_outputs
+  save_images: true
+  generate_markdown: true
+  debug_visualizations: true
+
+# Logging Configuration
+logging:
+  console_level: DEBUG
+  log_dir: test_logs
+  tiers:
+    processors: INFO
+    llm: INFO
+    core: INFO
+    storage: INFO
+    api: INFO
+    temporal: INFO
+    utils: INFO
+  third_party_level: WARNING
+  suppress_moviepy: true
+  suppress_ultralytics: true
+
+# VideoRAG Configuration - Optimized for tests
+video_rag:
+  vlm_model: openai/gpt-4o-mini
+  debug: false
+  similarity_top_k: 3
+  image_similarity_top_k: 5
+  enable_subtitle_check: false  # Disabled for faster tests
+  hybrid_search:
+    enabled: false
+    rerank: false
